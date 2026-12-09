@@ -1,0 +1,15 @@
+# Voice copilot — files NOT for GitHub (see README.md)
+# The manual lives in Google Drive, not in the repo.
+BKSQ_TBM850Manual.pdf
+TBM_Checklist.pdf
+
+# Vosk speech model (~50 MB) — download straight onto the sim PC.
+vosk-model/
+model/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log

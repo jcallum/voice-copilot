@@ -1,0 +1,13 @@
+# Before Start — TBM 850
+# Format: Item: Response
+# Source: TBM_Checklist.pdf (John's checklist)
+
+Parking Brake: SET
+Fuel: LOAD/CHECK
+Power Lever: IDLE
+Propeller Lever: FULL FWD
+Condition Lever: CUTOFF
+Nav Lights: ON
+Oxygen: Check/ON
+ATIS/Altimeter: Obtain/SET
+Clearance: Obtain

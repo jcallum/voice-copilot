@@ -1,0 +1,137 @@
+# TBM 850 aircraft profile for the voice copilot
+# Read by the app at startup. Change values here — no code changes needed.
+# Speeds are from the Black Square TBM 850 User Guide (2023), pp. 11-12.
+# Values marked TODO still need confirming in the sim (Phase 0).
+
+aircraft:
+  name: "Black Square TBM 850"
+  # Exact aircraft title string as MSFS reports it. TODO: confirm in the sim.
+  sim_title: "Black Square TBM 850"
+  engine: "Pratt & Whitney PT6A-66D, 850 shp"
+
+# All speeds in KIAS unless noted. From the Black Square manual, pp. 11-12.
+speeds:
+  vs: 81         # stall, clean
+  vso: 65        # stall, landing configuration
+  vx: 95         # best angle of climb
+  vy: 123        # best rate of climb
+  vr: 85         # rotation speed (confirmed in manual)
+  v2: 110        # takeoff safety speed (Eurocontrol)
+  vat: 95        # approach speed (Eurocontrol)
+  vg: 120        # best glide speed
+  va: 158        # design maneuvering
+  vfe: 122       # max FULL flap extension
+  vfa: 178       # max APPROACH flap extension
+  vle: 178       # max gear extension
+  vle_retract: 128  # max gear retraction
+  vis: 200       # max inertial separator operating speed
+  vne: 266       # do not exceed
+
+flaps:
+  # Handle positions for FLAPS_SET. TODO: confirm handle indices in the sim.
+  # Note: the flap lever has a gated fourth position, "850 Mode", only
+  # available with flaps fully retracted (manual p. 47). It is a torque
+  # setting, not a flap position.
+  positions:
+    up: 0
+    takeoff: 1
+    landing: 2
+
+# Checklist files, one per phase. Paths are relative to the project folder.
+checklists:
+  before_start: "checklists/before_start.txt"
+  after_start: "checklists/after_start.txt"
+  before_takeoff: "checklists/before_takeoff.txt"
+  after_takeoff: "checklists/after_takeoff.txt"
+  descent: "checklists/descent.txt"
+  landing: "checklists/landing.txt"
+  after_landing: "checklists/after_landing.txt"
+  securing: "checklists/securing.txt"
+
+# Voice commands. Phrase -> SimConnect event -> spoken read-back.
+# The app only ever runs commands from this list.
+commands:
+  - phrase: "gear up"
+    event: "GEAR_UP"
+    readback: "Gear up"
+  - phrase: "gear down"
+    event: "GEAR_DOWN"
+    readback: "Gear down"
+  - phrase: "flaps up"
+    event: "FLAPS_SET"
+    value: 0
+    readback: "Flaps up"
+  - phrase: "flaps takeoff"
+    event: "FLAPS_SET"
+    value: 1
+    readback: "Flaps takeoff"
+  - phrase: "flaps landing"
+    event: "FLAPS_SET"
+    value: 2
+    readback: "Flaps landing"
+  - phrase: "landing lights on"
+    event: "LANDING_LIGHTS_SET"
+    value: 1
+    readback: "Landing lights on"
+  - phrase: "landing lights off"
+    event: "LANDING_LIGHTS_SET"
+    value: 0
+    readback: "Landing lights off"
+  - phrase: "taxi lights on"
+    event: "TAXI_LIGHTS_SET"
+    value: 1
+    readback: "Taxi lights on"
+  - phrase: "taxi lights off"
+    event: "TAXI_LIGHTS_SET"
+    value: 0
+    readback: "Taxi lights off"
+  - phrase: "strobe lights on"
+    event: "STROBES_SET"
+    value: 1
+    readback: "Strobe lights on"
+  - phrase: "strobe lights off"
+    event: "STROBES_SET"
+    value: 0
+    readback: "Strobe lights off"
+  - phrase: "nav lights on"
+    event: "NAV_LIGHTS_SET"
+    value: 1
+    readback: "Nav lights on"
+  - phrase: "nav lights off"
+    event: "NAV_LIGHTS_SET"
+    value: 0
+    readback: "Nav lights off"
+  - phrase: "pitot heat on"
+    event: "PITOT_HEAT_SET"
+    value: 1
+    readback: "Pitot heat on"
+  - phrase: "pitot heat off"
+    event: "PITOT_HEAT_SET"
+    value: 0
+    readback: "Pitot heat off"
+  # Yaw damper is likely an LVAR in the Black Square TBM 850, not a standard
+  # event. TODO: confirm the variable name in the sim before enabling.
+  # - phrase: "yaw damper on"
+  #   event: "LVAR:XMLVAR_YawDamper"
+  #   value: 1
+  #   readback: "Yaw damper on"
+
+# Monitoring callouts (Phase 3). Informational only — the app never acts
+# on a callout by itself.
+callouts:
+  takeoff:
+    airspeed_alive_kias: 40
+    vr_kias: 85
+    v2_kias: 110
+    positive_rate_vs_fpm: 100
+  landing:
+    altitude_callouts_ft_agl: [1000, 500, 100]
+    minimums_ft_agl: 200
+    sink_rate_warning_fpm: -1000   # only below 1000 ft AGL
+  # TODO: gear-not-down warning below 500 ft AGL on approach (add in Phase 3).
+
+# How the app listens. Matches the decisions made Nov 28, 2026.
+listening:
+  push_to_talk: false    # PTT is for VATSIM/BATC
+  wake_word: false       # always listening for the fixed command phrases
+  min_confidence: 0.7    # TODO: tune during testing

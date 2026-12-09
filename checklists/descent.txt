@@ -1,0 +1,10 @@
+# Descent — TBM 850
+# Format: Item: Response
+# Source: TBM_Checklist.pdf (John's checklist)
+
+ATIS: OBTAIN
+Altimeter: SET
+Landing lights: ON
+Nav Aids: SET
+Inertial Separator: AS REQD
+Pressurization: CHECK

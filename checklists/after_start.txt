@@ -1,0 +1,10 @@
+# After Start — TBM 850
+# Format: Item: Response
+# Source: TBM_Checklist.pdf (John's checklist)
+
+Generator: MAIN
+Gyro switches: ON
+Radios/Avionics/Takeoff Data: SET
+Bleed Air: AUTO
+Pressurization: SET
+Transponder: ALT

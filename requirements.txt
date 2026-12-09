@@ -1,0 +1,9 @@
+# Voice copilot — install on the sim PC with: pip install -r requirements.txt
+# Libraries verified Nov 29, 2026 (see notebook.md).
+# NOTE: the SimConnect library's repo is called "Python-SimConnect", but
+# the package name on PyPI is just "SimConnect" — "Python-SimConnect"
+# does not exist there, so that is the name that must be used here.
+SimConnect
+vosk
+pyttsx3
+PyYAML
