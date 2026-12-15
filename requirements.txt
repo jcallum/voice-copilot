@@ -7,3 +7,4 @@ SimConnect
 vosk
 pyttsx3
 PyYAML
+sounddevice  # microphone input for listener.py (Phase 1, added Dec 15, 2026)

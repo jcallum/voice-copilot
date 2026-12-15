@@ -5,8 +5,9 @@
 
 aircraft:
   name: "Black Square TBM 850"
-  # Exact aircraft title string as MSFS reports it. TODO: confirm in the sim.
-  sim_title: "Black Square TBM 850"
+  # Exact aircraft title string as MSFS reports it. Confirmed Dec 15, 2026
+  # by the spike test on the sim PC (default livery): Feather Red.
+  sim_title: "Black Square TBM 850 Feather Red"
   engine: "Pratt & Whitney PT6A-66D, 850 shp"
 
 # All speeds in KIAS unless noted. From the Black Square manual, pp. 11-12.

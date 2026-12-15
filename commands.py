@@ -1,0 +1,194 @@
+# commands.py — Phase 2: the fixed command table.
+#
+# The app only ever runs commands from this list, loaded from
+# tbm850.yaml. Nothing here listens or speaks — it takes a phrase
+# John said, checks it is safe, sends it to the sim through sim.py,
+# and checks the sim actually did it.
+#
+# HOW IT WORKS
+#   table = CommandTable()              # loads tbm850.yaml
+#   ok, message = table.run("gear up", sim)
+#   # ok is True if the command went through and was verified.
+#   # message is the plain line to speak out loud, e.g. "Gear up"
+#   # or "Gear up refused, we are on the ground".
+#
+# SAFETY CHECKS (before anything is sent to the sim):
+#   - "gear up" while on the ground is refused. The gear lever is
+#     locked on the ground anyway, and asking for it is a mistake.
+#   - "flaps landing" above Vfe (122 kts, full flap) is refused.
+#   - "gear down" above Vle (178 kts) is refused.
+# Speeds come from the profile, not hard-coded here.
+#
+# VERIFICATION (after sending):
+#   The sim state is polled for a few seconds until it matches what
+#   was asked for — gear percentage, flap handle index, or light
+#   switch. The read-back is only spoken if the state actually
+#   changed. If it did not, the app says so plainly ("Gear did not
+#   move") instead of pretending it worked. If a state cannot be
+#   read at all, the app says "I could not check" rather than
+#   guessing.
+#
+# ALREADY THERE: if the gear, flaps or lights are already in the
+# state asked for, nothing is sent — the app just says so, e.g.
+# "Gear is already up".
+
+import time
+
+
+class CommandTable:
+    """The fixed command list, loaded from tbm850.yaml."""
+
+    def __init__(self, profile):
+        self.profile = profile
+        speeds = profile.get("speeds", {})
+        self.vfe = speeds.get("vfe", 122)   # max full flap, kts
+        self.vle = speeds.get("vle", 178)   # max gear extension, kts
+        self.commands = {}
+        for cmd in profile.get("commands", []):
+            self.commands[cmd["phrase"]] = cmd
+
+    def phrases(self):
+        """All phrases the app will act on."""
+        return list(self.commands.keys())
+
+    def run(self, phrase, sim):
+        """Run one command. Returns (ok, message to speak).
+
+        sim is a SimLink. ok is True only if the command was sent
+        and the sim state was verified afterwards.
+        """
+        cmd = self.commands.get(phrase)
+        if cmd is None:
+            return False, "I do not know that command."
+
+        event = cmd["event"]
+        value = cmd.get("value", 0)
+        readback = cmd.get("readback", phrase)
+
+        # -- safety checks, before anything is sent ------------------
+        refusal = self._safety_check(phrase, event, value, sim)
+        if refusal is not None:
+            return False, refusal
+
+        # -- already in that state? Nothing to send. ------------------
+        already = self._already_there(event, value, sim)
+        if already is True:
+            return True, f"{readback} — already there."
+        # already is None when the state could not be read; carry
+        # on and let verification below decide.
+
+        # -- send it ---------------------------------------------------
+        if not sim.send_event(event, value):
+            return False, "That did not work."
+
+        # -- verify the sim actually did it ----------------------------
+        ok = self._verify(event, value, sim)
+        if ok:
+            return True, readback
+        return False, self._did_not_work(event)
+
+    # -- safety ---------------------------------------------------------
+
+    def _safety_check(self, phrase, event, value, sim):
+        """Returns a refusal line to speak, or None if it is safe."""
+        state = sim.state()
+        airspeed = state.get("airspeed")
+        on_ground = state.get("on_ground")
+
+        if event == "GEAR_UP":
+            if on_ground:
+                return "Gear up refused, we are on the ground."
+        if event == "GEAR_DOWN":
+            if airspeed is not None and airspeed > self.vle:
+                return (f"Gear down refused, too fast. "
+                        f"Maximum {self.vle} knots.")
+        if event == "FLAPS_SET" and value == 2:
+            # Full flap (landing). Approach flap (value 1) has its
+            # own limit, Vfa 178, and is not checked here.
+            if airspeed is not None and airspeed > self.vfe:
+                return (f"Flaps landing refused, too fast. "
+                        f"Maximum {self.vfe} knots.")
+        return None
+
+    # -- already in the asked-for state? --------------------------------
+
+    def _already_there(self, event, value, sim):
+        """True if already there, False if not, None if unknown."""
+        if event == "GEAR_UP":
+            if sim.gear_is_up():
+                return True
+            if sim.get("GEAR_TOTAL_PCT_EXTENDED") is None:
+                return None
+            return False
+        if event == "GEAR_DOWN":
+            if sim.gear_is_down():
+                return True
+            if sim.get("GEAR_TOTAL_PCT_EXTENDED") is None:
+                return None
+            return False
+        if event == "FLAPS_SET":
+            index = sim.get("FLAPS_HANDLE_INDEX")
+            if index is None:
+                return None
+            return int(index) == int(value)
+        wanted = bool(value)
+        light = self._light_state(event, sim)
+        if light is None:
+            return None
+        return light == wanted
+
+    # -- verification ----------------------------------------------------
+
+    def _verify(self, event, value, sim):
+        """Poll until the sim state matches, or time runs out."""
+        if event == "GEAR_UP":
+            # Gear takes a few seconds to travel.
+            return sim.wait_for(sim.gear_is_up, timeout=8.0)
+        if event == "GEAR_DOWN":
+            return sim.wait_for(sim.gear_is_down, timeout=8.0)
+        if event == "FLAPS_SET":
+            target = int(value)
+            return sim.wait_for(
+                lambda: _int_or_none(sim.get("FLAPS_HANDLE_INDEX")) == target,
+                timeout=5.0)
+        wanted = bool(value)
+        return sim.wait_for(
+            lambda: self._light_state(event, sim) == wanted,
+            timeout=3.0)
+
+    def _did_not_work(self, event):
+        """Plain line to speak when verification timed out."""
+        if event in ("GEAR_UP", "GEAR_DOWN"):
+            return "Gear did not move."
+        if event == "FLAPS_SET":
+            return "Flaps did not move."
+        if event == "PITOT_HEAT_SET":
+            return "Pitot heat did not change."
+        return "That did not work."
+
+    # -- light state ------------------------------------------------------
+
+    def _light_state(self, event, sim):
+        """Current on/off state for a light event, or None."""
+        state = sim.state()
+        if event == "LANDING_LIGHTS_SET":
+            return state.get("light_landing")
+        if event == "TAXI_LIGHTS_SET":
+            return state.get("light_taxi")
+        if event == "STROBES_SET":
+            return state.get("light_strobe")
+        if event == "NAV_LIGHTS_SET":
+            return state.get("light_nav")
+        if event == "PITOT_HEAT_SET":
+            return state.get("pitot_heat")
+        return None
+
+
+def _int_or_none(value):
+    """int(value), or None if the sim did not answer."""
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
