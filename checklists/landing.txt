@@ -2,8 +2,8 @@
 # Format: Item: Response
 # Source: TBM_Checklist.pdf (John's checklist)
 
-Fuel: CHECK
-Gear: DOWN 3 GREEN
+Fuel: CHECKED
+Gear: DOWN THREE GREEN
 Propeller: HIGH
 Flaps: LANDING
-Clearance: OBTAIN
+Clearance: OBTAINED

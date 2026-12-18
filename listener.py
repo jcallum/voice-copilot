@@ -51,15 +51,23 @@ PROFILE_PATH = os.path.join(_HERE, "tbm850.yaml")
 SAMPLE_RATE = 16000  # Vosk needs 16 kHz mono audio.
 
 
-def load_phrases(profile_path=PROFILE_PATH):
+def load_phrases(profile_path=PROFILE_PATH, extra_phrases=None):
     """Read the fixed command phrases from tbm850.yaml.
 
     Returns (phrases, min_confidence). "copilot stop" is always
     added — it is the kill phrase, not a sim command.
+
+    extra_phrases: extra fixed phrases to listen for, e.g. the
+    checklist phrases main_checklist.py adds. Added Dec 15, 2026
+    for Phase 4; default None keeps the Phase 2 behaviour exactly
+    as it was — main.py passes nothing and hears nothing extra.
     """
     with open(profile_path, encoding="utf-8") as f:
         profile = yaml.safe_load(f)
     phrases = [c["phrase"] for c in profile.get("commands", [])]
+    for phrase in extra_phrases or []:
+        if phrase not in phrases:
+            phrases.append(phrase)
     phrases.append("copilot stop")
     confidence = profile.get("listening", {}).get("min_confidence", 0.7)
     return phrases, confidence
@@ -68,7 +76,8 @@ def load_phrases(profile_path=PROFILE_PATH):
 class Listener:
     """Listens on the microphone and calls back on fixed phrases."""
 
-    def __init__(self, model_dir=MODEL_DIR, profile_path=PROFILE_PATH):
+    def __init__(self, model_dir=MODEL_DIR, profile_path=PROFILE_PATH,
+                 extra_phrases=None):
         if KaldiRecognizer is None or Model is None:
             raise RuntimeError(
                 "Vosk is not installed. Run: pip install -r requirements.txt"
@@ -85,7 +94,8 @@ class Listener:
                 "https://alphacephei.com/vosk/models/ and unzip it "
                 "inside the voice-copilot folder."
             )
-        self.phrases, self.min_confidence = load_phrases(profile_path)
+        self.phrases, self.min_confidence = load_phrases(
+            profile_path, extra_phrases)
         print(f"Listening for {len(self.phrases)} phrases "
               f"(confidence >= {self.min_confidence}):", flush=True)
         for phrase in self.phrases:
@@ -103,22 +113,31 @@ class Listener:
         # 3-second cooldown stops the same phrase repeating itself.
         self._paused = False
         self._last_heard = {}
+        # Dec 17 fix: pause()/resume() call recognizer.Reset() from
+        # the main thread while _on_audio() may be mid-AcceptWaveform
+        # in the mic callback thread. That race can corrupt the
+        # recognizer and raise "Failed to process waveform" in the
+        # callback. A lock keeps Reset and AcceptWaveform apart.
+        import threading
+        self._lock = threading.Lock()
 
     def pause(self):
         """Stop acting on heard phrases (e.g. while speaking)."""
         self._paused = True
-        try:
-            self._recognizer.Reset()
-        except Exception:
-            pass
+        with self._lock:
+            try:
+                self._recognizer.Reset()
+            except Exception:
+                pass
 
     def resume(self):
         """Start acting on heard phrases again."""
         self._paused = False
-        try:
-            self._recognizer.Reset()
-        except Exception:
-            pass
+        with self._lock:
+            try:
+                self._recognizer.Reset()
+            except Exception:
+                pass
 
     def start(self, on_heard):
         """Start listening. on_heard(phrase) is called per phrase.
@@ -154,8 +173,18 @@ class Listener:
     def _on_audio(self, indata, frames, time_info, status):
         if status:
             print(f"(mic status: {status})", flush=True)
-        if self._recognizer.AcceptWaveform(bytes(indata)):
-            result = json.loads(self._recognizer.Result())
+        # Dec 17 fix: a bad audio chunk (or a Reset landing mid-call)
+        # used to raise "Failed to process waveform" inside this
+        # callback, which sounddevice just swallows. Catch it here
+        # instead: lose that one chunk, keep listening.
+        try:
+            with self._lock:
+                accepted = self._recognizer.AcceptWaveform(bytes(indata))
+                result = json.loads(self._recognizer.Result()) if accepted else None
+        except Exception as e:
+            print(f"(mic: dropped one audio chunk: {e})", flush=True)
+            return
+        if result:
             self._handle_result(result)
 
     def _handle_result(self, result):

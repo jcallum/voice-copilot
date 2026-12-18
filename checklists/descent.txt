@@ -2,9 +2,9 @@
 # Format: Item: Response
 # Source: TBM_Checklist.pdf (John's checklist)
 
-ATIS: OBTAIN
+ATIS: OBTAINED
 Altimeter: SET
 Landing lights: ON
 Nav Aids: SET
-Inertial Separator: AS REQD
-Pressurization: CHECK
+Inertial Separator: CHECKED
+Pressurization: CHECKED

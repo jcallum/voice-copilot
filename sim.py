@@ -123,6 +123,7 @@ class SimLink:
         return {
             "title": self.get("TITLE"),
             "gear_pct": self.get("GEAR_TOTAL_PCT_EXTENDED"),
+            "gear_pct_percent": self.gear_pct_percent(),
             "gear_handle": self.get("GEAR_HANDLE_POSITION"),
             "flaps_index": self.get("FLAPS_HANDLE_INDEX"),
             "airspeed": self.get("AIRSPEED_INDICATED"),
@@ -133,17 +134,108 @@ class SimLink:
             "light_strobe": as_bool(self.get("LIGHT_STROBE_ON")),
             "light_nav": as_bool(self.get("LIGHT_NAV_ON")),
             "pitot_heat": as_bool(self.get("PITOT_HEAT")),
+            "pitot_heat_l": self.get("L:var_PitotHeatSwitch_L"),
+            "pitot_heat_r": self.get("L:var_PitotHeatSwitch_R"),
+            "kohlsman_mb": self.get("KOHLSMAN SETTING MB"),
         }
+
+    def gear_pct_percent(self):
+        """GEAR_TOTAL_PCT_EXTENDED as 0-100, whatever scale the
+        sim actually returns it in.
+
+        Dec 17, 2026 (TBM Test 2): "gear up" said the gear were
+        already up when they were down, and "gear down" moved the
+        gear but said it did not move. Both symptoms fit the value
+        coming back as 0-1 (a fraction) instead of 0-100 (a
+        percent): down reads 1.0, which the old code took as
+        "1% extended" (already up), and never reached 99, so the
+        down check always timed out. Normalise: 0-1 becomes 0-100,
+        anything above 1 is already a percent.
+        """
+        raw = self.get("GEAR_TOTAL_PCT_EXTENDED")
+        if raw is None:
+            return None
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return value * 100.0 if value <= 1.0 else value
 
     def gear_is_up(self):
         """True when the gear is fully up (0% extended)."""
-        pct = self.get("GEAR_TOTAL_PCT_EXTENDED")
-        return pct is not None and pct <= 1
+        pct = self.gear_pct_percent()
+        if pct is None:
+            return False
+        if pct > 1:
+            return False
+        handle = self.get("GEAR_HANDLE_POSITION")
+        if handle is None:
+            return True
+        try:
+            return int(handle) == 0
+        except (TypeError, ValueError):
+            return True
 
     def gear_is_down(self):
         """True when the gear is fully down (100% extended)."""
-        pct = self.get("GEAR_TOTAL_PCT_EXTENDED")
-        return pct is not None and pct >= 99
+        pct = self.gear_pct_percent()
+        if pct is None:
+            return False
+        if pct < 99:
+            return False
+        handle = self.get("GEAR_HANDLE_POSITION")
+        if handle is None:
+            return True
+        try:
+            return int(handle) == 1
+        except (TypeError, ValueError):
+            return True
+
+    def set_lvar(self, name, value):
+        """Set a local variable (L:var) through SimConnect.
+
+        Returns True if the write was accepted, False if the
+        library cannot do it or the sim refused it. Used for
+        Black Square switches that are LVAR-driven, not standard
+        SimConnect events — pitot heat is one (Dec 17, 2026).
+        """
+        if self.aq is None:
+            return False
+        setter = getattr(self.aq, "set", None)
+        if setter is None:
+            return False
+        try:
+            setter(name, value)
+            return True
+        except Exception as e:
+            print(f"(Setting {name} failed: {e})", flush=True)
+            return False
+
+    def set_pitot(self, value):
+        """Turn both pitot heaters on (1) or off (0).
+
+        Dec 17, 2026 (TBM Test 2): PITOT_HEAT_SET alone does
+        not move the switches. Black Square drives them with
+        LVARs — in v1.5, L:var_PitotHeatSwitch_L / _R; in the
+        older MobiFlight presets, L:DEICE_Pitot_1 / _2. Try the
+        LVARs first (both namings, both heaters), then still
+        send the standard event as a fallback. Returns True if
+        anything was sent.
+        """
+        sent = False
+        for lvar in ("L:var_PitotHeatSwitch_L", "L:var_PitotHeatSwitch_R",
+                     "L:DEICE_Pitot_1", "L:DEICE_Pitot_2"):
+            if self.set_lvar(lvar, value):
+                sent = True
+        if self.send_event("PITOT_HEAT_SET", value):
+            sent = True
+        return sent
+
+    def set_altimeter(self):
+        """Sync the altimeter to the local pressure — the sim's
+        "Set Altimeter" command, the same as pressing B.
+        Event BAROMETRIC, Dec 17, 2026."""
+        return self.send_event("BAROMETRIC", 0)
 
     # -- sending events ------------------------------------------------
 

@@ -3,11 +3,11 @@
 # Source: TBM_Checklist.pdf (John's checklist)
 
 Parking Brake: SET
-Fuel: LOAD/CHECK
+Fuel: CHECKED
 Power Lever: IDLE
-Propeller Lever: FULL FWD
+Propeller Lever: FULL FORWARD
 Condition Lever: CUTOFF
 Nav Lights: ON
-Oxygen: Check/ON
-ATIS/Altimeter: Obtain/SET
-Clearance: Obtain
+Oxygen: ON
+ATIS/Altimeter: SET
+Clearance: Obtained

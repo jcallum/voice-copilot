@@ -110,6 +110,16 @@ commands:
     event: "PITOT_HEAT_SET"
     value: 0
     readback: "Pitot heat off"
+  # "Set altimeter" — Dec 17, 2026, TBM Test 2. BAROMETRIC is the
+  # sim's Set Altimeter command (the B key): syncs the altimeter
+  # to the local pressure. No verification — the target pressure
+  # is whatever the sim says it is.
+  - phrase: "set altimeter"
+    event: "BAROMETRIC"
+    readback: "Altimeter set"
+  - phrase: "altimeter set"
+    event: "BAROMETRIC"
+    readback: "Altimeter set"
   # Yaw damper is likely an LVAR in the Black Square TBM 850, not a standard
   # event. TODO: confirm the variable name in the sim before enabling.
   # - phrase: "yaw damper on"

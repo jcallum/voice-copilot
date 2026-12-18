@@ -7,4 +7,4 @@ Flaps: RETRACTED
 Yaw Damper: ON
 Climb power/850 Mode: SET
 Landing lights: OFF
-Altimeter: SET STD
+Altimeter: SET

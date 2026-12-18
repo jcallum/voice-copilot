@@ -2,17 +2,17 @@
 # Format: Item: Response
 # Source: TBM_Checklist.pdf (John's checklist)
 
-Flight Controls: CHECK
-Trims: 3 SET
+Flight Controls: CHECKED
+Trims: THREE SET
 Auxiliary Fuel Pump: AUTO
-Fuel Quantity: CHECK
+Fuel Quantity: CHECKED
 Flaps: TAKEOFF
 Pitot Heat: ON
 Transponder: ALT
 Strobe Lights: ON
 Propeller Lever: HIGH
 Condition Lever: HIGH IDLE
-Inertial Separator: AS REQD
-Advisory Panel: CHECK
+Inertial Separator: CHECKED
+Advisory Panel: CHECKED
 Landing lights: ON
-Clearance: OBTAIN
+Clearance: OBTAINED

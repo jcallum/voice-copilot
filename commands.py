@@ -78,7 +78,20 @@ class CommandTable:
         # on and let verification below decide.
 
         # -- send it ---------------------------------------------------
-        if not sim.send_event(event, value):
+        # Pitot heat is LVAR-driven in the Black Square TBM, so it
+        # goes through sim.set_pitot (LVARs + standard event),
+        # not a single send_event (Dec 17, 2026, TBM Test 2).
+        if event == "PITOT_HEAT_SET":
+            if not sim.set_pitot(value):
+                return False, "That did not work."
+        elif event == "BAROMETRIC":
+            # "Set altimeter": fire-and-forget, no state to verify
+            # against — the target pressure is whatever the sim
+            # says it is (Dec 17, 2026).
+            if not sim.set_altimeter():
+                return False, "That did not work."
+            return True, readback
+        elif not sim.send_event(event, value):
             return False, "That did not work."
 
         # -- verify the sim actually did it ----------------------------
@@ -114,6 +127,17 @@ class CommandTable:
 
     def _already_there(self, event, value, sim):
         """True if already there, False if not, None if unknown."""
+        if event == "BAROMETRIC":
+            return False  # "set altimeter" always runs.
+        if event == "PITOT_HEAT_SET":
+            # PITOT_HEAT may not be readable on this aircraft
+            # (LVAR-driven switches); if it cannot be read, do
+            # not guess — carry on and let verification decide.
+            state = sim.state()
+            pitot = state.get("pitot_heat")
+            if pitot is None:
+                return None
+            return pitot == bool(value)
         if event == "GEAR_UP":
             if sim.gear_is_up():
                 return True
@@ -141,6 +165,21 @@ class CommandTable:
 
     def _verify(self, event, value, sim):
         """Poll until the sim state matches, or time runs out."""
+        if event == "BAROMETRIC":
+            return True  # fire-and-forget; see run().
+        if event == "PITOT_HEAT_SET":
+            # If PITOT_HEAT cannot be read on this aircraft, the
+            # LVAR write + event were already sent — accept that
+            # rather than saying it did not move when the switch
+            # may have (Dec 17, 2026, TBM Test 2).
+            if sim.state().get("pitot_heat") is None:
+                print("(Pitot heat state could not be read — "
+                      "taking the command as sent.)", flush=True)
+                return True
+            wanted = bool(value)
+            return sim.wait_for(
+                lambda: self._light_state(event, sim) == wanted,
+                timeout=3.0)
         if event == "GEAR_UP":
             # Gear takes a few seconds to travel.
             return sim.wait_for(sim.gear_is_up, timeout=8.0)
