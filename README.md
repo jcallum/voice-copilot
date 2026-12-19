@@ -49,6 +49,60 @@ Copy **all** the files in `voice-copilot-test2-fixes.zip` into the
 folder (your edited checklist files would be overwritten). Then
 run `python main.py` and test again tomorrow, as John planned.
 
+## Phase 3 — monitoring callouts (Dec 18, 2026)
+
+The copilot now watches the sim and speaks pilot-monitoring
+callouts, through the same speaker as everything else. It only
+speaks — it never sends anything to the sim and never acts on a
+callout by itself. After "positive rate" it asks "gear up?" and
+waits: say "gear up" as a normal command. The watcher never
+raises the gear itself.
+
+Takeoff, each once per takeoff (thresholds from `tbm850.yaml`):
+- "airspeed alive" — 40 kt on the ground roll
+- "rotate" — Vr, 85 kt
+- "V2" — 110 kt
+- "positive rate" — airborne, vertical speed above 100 fpm
+- "gear up?" — once, right after "positive rate"
+
+Landing, each once per approach, while descending:
+- "1000 to go", "500", "minimums" (200 ft), "100"
+- "sink rate" — if vertical speed is below -1000 fpm while
+  below 1000 ft AGL, at most once every 10 seconds
+
+There is no "V1" callout — it is not in the profile. The
+gear-not-down warning in the yaml is still a TODO, not built.
+
+Callouts hold while a checklist is running, instead of talking
+over it, and speak when the checklist finishes. They reset for
+the next takeoff (a new ground roll) and the next approach
+(climbing back above 1500 ft, or after touchdown). No sim, no
+callouts — checklists still work on their own.
+
+1. Test it first, typed and offline (no mic, no sim needed):
+   ```
+   python test_callouts.py
+   ```
+   It runs a scripted takeoff and approach and prints the
+   callouts in order. It should end with "PASS".
+2. Then run the real app, as before:
+   ```
+   python main.py
+   ```
+   Fly a takeoff and an approach and listen. Say "copilot stop"
+   to finish.
+3. When you are done, push the changes:
+   ```
+   git add .
+   git commit -m "Phase 3: monitoring callouts"
+   git push
+   ```
+
+Copy the files in `voice-copilot-phase3.zip` into the
+voice-copilot folder, overwriting — `callouts.py`,
+`test_callouts.py`, `main.py`, `sim.py`, `README.md`. Do NOT
+copy a `checklists/` folder (there is not one in this zip).
+
 ## First session (Dec 7, on the programming PC)
 
 1. Create the GitHub repo (needs John's GitHub account).
@@ -183,9 +237,11 @@ Voice phrases that may be hard for Vosk to hear — worth knowing:
 - `speaker.py` — Phase 1: speaks lines one at a time from a queue, with a fresh speech engine per line (the Dec 15 fix for pyttsx3 going silent after the first line). Test on its own: `python speaker.py`.
 - `listener.py` — Phase 1: always listening on the mic with Vosk, fixed grammar from `tbm850.yaml` only, confidence 0.7 or better. Needs the Vosk small English model unzipped in this folder (see the file). Test on its own: `python listener.py`. Since Phase 4 it also takes an optional `extra_phrases=` list (used by `main_checklist.py` for the checklist phrases); `main.py` passes nothing, so Phase 2 behaviour is unchanged.
 - `test_phase1.py` — Phase 1 test: speak a command, hear the read-back. No sim needed, nothing sent to MSFS yet. Run: `python test_phase1.py`.
-- `sim.py` — Phase 2: the SimConnect link. Reads gear, flaps, speed, height and lights; sends the events from `tbm850.yaml`. Test on its own: `python sim.py` (prints the current state).
+- `sim.py` — Phase 2: the SimConnect link. Reads gear, flaps, speed, height, vertical speed and lights; sends the events from `tbm850.yaml`. Test on its own: `python sim.py` (prints the current state).
 - `commands.py` — Phase 2: the fixed command table from `tbm850.yaml`. Safety checks first (no gear up on the ground, no full flap above 122 kts, no gear down above 178 kts), then sends the event and checks the sim actually did it before speaking the read-back.
-- `main.py` — the merged app (Dec 16, 2026): one Listener, one Speaker, one SimLink. Listens, runs commands in the sim and checklists aloud, speaks the result. Say "copilot stop" to finish. Starts without MSFS; sim commands then say "Simulator is not connected."
+- `main.py` — the merged app (Dec 16, 2026): one Listener, one Speaker, one SimLink. Listens, runs commands in the sim and checklists aloud, speaks the result. Say "copilot stop" to finish. Starts without MSFS; sim commands then say "Simulator is not connected." Since Dec 18 it also starts the Phase 3 callout watcher when the sim is connected.
+- `callouts.py` — Phase 3 (Dec 18, 2026): watches the sim twice a second and speaks monitoring callouts — "airspeed alive", "rotate", "V2", "positive rate", "gear up?", then "1000 to go", "500", "minimums", "100" and "sink rate" on approach. Informational only; it never sends anything to the sim. Thresholds come from `tbm850.yaml`, not from the code. Test on its own: `python callouts.py` (prints the thresholds).
+- `test_callouts.py` — Phase 3 test: a scripted takeoff and approach with fake sim states, no mic, no sim. Run: `python test_callouts.py`. It should end with "PASS".
 - `test_merged.py` — merged test: type a command and a checklist name, no mic, no sim. Run: `python test_merged.py`.
 - `test_phase2.py` — Phase 2 test: type a command phrase instead of saying it, so you can check the sim link and the safety checks without the mic. Run: `python test_phase2.py`.
 - `checklist.py` — Phase 4: loads a checklist text file and runs it — speaks the challenge only (e.g. "Auxiliary fuel pump"), waits for the expected response (e.g. "auto") or "checked" (also "check" or "next"), "repeat" speaks it again, "skip" moves on, "stop checklist" ends early, and at the end it says e.g. "Landing checklist complete". No sim connection. Test on its own: `python checklist.py` (lists all 8 checklists with item counts).

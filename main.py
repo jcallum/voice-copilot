@@ -39,8 +39,9 @@
 #   - Sim-verified checklist items: the copilot checking the sim
 #     state for an item (e.g. nav lights) instead of asking the
 #     pilot. Not built yet.
-#   - Monitoring callouts (Phase 3): "airspeed alive",
-#     "positive rate", and so on. Not built yet.
+#   - Monitoring callouts (Phase 3): built Dec 18, 2026, in
+#     callouts.py — "airspeed alive", "positive rate", and so on.
+#     They only speak; they never act. See below.
 #
 # THE TWO DEC 15 FIXES, KEPT HERE — DO NOT "TIDY" THEM AWAY:
 #   1. pyttsx3 only speaks the first line, then goes silent.
@@ -69,6 +70,7 @@ import time
 
 import yaml
 
+from callouts import CalloutWatcher
 from checklist import all_response_phrases, load_checklists, start_phrases
 from commands import CommandTable
 from listener import Listener
@@ -203,6 +205,19 @@ def main():
         target=listener.start, args=(on_heard,), daemon=True)
     listener_thread.start()
 
+    # Phase 3 callouts (Dec 18, 2026): a background thread that
+    # watches the sim and speaks monitoring callouts. It uses the
+    # same speak() helper as everything else, so its speech is
+    # paused out of the mic like a read-back. It only speaks —
+    # it never sends anything to the sim. No sim, no watcher:
+    # checklists still work on their own.
+    watcher = None
+    if sim_connected:
+        watcher = CalloutWatcher(
+            PROFILE_PATH, speak, sim.state,
+            busy=lambda: state["running"])
+        watcher.start()
+
     if sim_connected:
         speaker.say("Copilot ready. Say a command or a checklist name.")
     else:
@@ -243,6 +258,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if watcher is not None:
+            watcher.stop()
         # Do not call speak() here: the listener may already be
         # stopping, and speak() pauses it. Say it directly.
         speaker.say("Copilot stopping.")

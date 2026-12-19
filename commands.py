@@ -182,9 +182,24 @@ class CommandTable:
                 timeout=3.0)
         if event == "GEAR_UP":
             # Gear takes a few seconds to travel.
-            return sim.wait_for(sim.gear_is_up, timeout=8.0)
+            ok = sim.wait_for(sim.gear_is_up, timeout=8.0)
+            if not ok:
+                # Dec 19, 2026: print what the sim actually
+                # reported, so the next fix is based on numbers,
+                # not a guess.
+                print(f"(Gear up check failed: pct="
+                      f"{sim.gear_pct_percent()}, handle="
+                      f"{sim.get('GEAR_HANDLE_POSITION')})",
+                      flush=True)
+            return ok
         if event == "GEAR_DOWN":
-            return sim.wait_for(sim.gear_is_down, timeout=8.0)
+            ok = sim.wait_for(sim.gear_is_down, timeout=8.0)
+            if not ok:
+                print(f"(Gear down check failed: pct="
+                      f"{sim.gear_pct_percent()}, handle="
+                      f"{sim.get('GEAR_HANDLE_POSITION')})",
+                      flush=True)
+            return ok
         if event == "FLAPS_SET":
             target = int(value)
             return sim.wait_for(

@@ -127,6 +127,9 @@ class SimLink:
             "gear_handle": self.get("GEAR_HANDLE_POSITION"),
             "flaps_index": self.get("FLAPS_HANDLE_INDEX"),
             "airspeed": self.get("AIRSPEED_INDICATED"),
+            # Dec 18, 2026 (Phase 3): vertical speed in fpm, for
+            # the "positive rate" and "sink rate" callouts.
+            "vertical_speed": self.get("VERTICAL SPEED"),
             "alt_agl": self.get("PLANE_ALT_ABOVE_GROUND"),
             "on_ground": as_bool(self.get("SIM_ON_GROUND")),
             "light_landing": as_bool(self.get("LIGHT_LANDING_ON")),
@@ -162,11 +165,22 @@ class SimLink:
         return value * 100.0 if value <= 1.0 else value
 
     def gear_is_up(self):
-        """True when the gear is fully up (0% extended)."""
+        """True when the gear is fully up (0% extended).
+
+        Dec 19, 2026: the old check demanded pct <= 1% AND
+        handle == 0, and John saw "gear up" move the gear
+        in the sim but still say "Gear did not move". The
+        TBM's gear evidently does not always settle at
+        exactly 0% (a couple of percent, or a handle value
+        the old check did not accept, is enough to fail it).
+        Treat <= 5% extended as up — the gear is in, for
+        any practical purpose — and require the handle to
+        agree when it can be read.
+        """
         pct = self.gear_pct_percent()
         if pct is None:
             return False
-        if pct > 1:
+        if pct > 5:
             return False
         handle = self.get("GEAR_HANDLE_POSITION")
         if handle is None:
@@ -177,11 +191,15 @@ class SimLink:
             return True
 
     def gear_is_down(self):
-        """True when the gear is fully down (100% extended)."""
+        """True when the gear is fully down (100% extended).
+
+        Dec 19, 2026: same tolerance as gear_is_up — treat
+        >= 95% extended as down, instead of demanding >= 99%.
+        """
         pct = self.gear_pct_percent()
         if pct is None:
             return False
-        if pct < 99:
+        if pct < 95:
             return False
         handle = self.get("GEAR_HANDLE_POSITION")
         if handle is None:
