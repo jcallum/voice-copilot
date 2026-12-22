@@ -27,7 +27,8 @@
 # acts on a checklist item by itself. Nothing here touches MSFS.
 #
 # THE FILES
-#   Checklist files are plain text in checklists/, one line per item:
+#   Checklist files are plain text, one line per item — in
+#   checklists-tbm/ for the TBM, checklists-bonanza/ for the Bonanza:
 #       Item: Response
 #   Lines starting with # are comments, blank lines are ignored.
 #   John can edit them in any text editor — no code changes needed.
@@ -206,6 +207,15 @@ def load_checklists(profile_path=PROFILE_PATH):
 if __name__ == "__main__":
     # Quick check: run "python checklist.py" and it lists every
     # checklist with its item count. No mic, no sim, no speech.
-    for key, checklist in load_checklists().items():
+    # "python checklist.py bonanza" lists the Bonanza ones instead.
+    import sys
+
+    name = sys.argv[1].lower() if len(sys.argv) > 1 else "tbm"
+    path = {"tbm": "tbm850.yaml", "bonanza": "bonanza.yaml"}.get(name)
+    if path is None:
+        print("Unknown aircraft — use 'tbm' or 'bonanza'.", file=sys.stderr)
+        sys.exit(2)
+    checklists = load_checklists(os.path.join(_HERE, path))
+    for key, checklist in checklists.items():
         print(f"{checklist.name}: {len(checklist)} items")
-    print(f"Total: {sum(len(c) for c in load_checklists().values())} items")
+    print(f"Total: {sum(len(c) for c in checklists.values())} items")

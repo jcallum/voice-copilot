@@ -40,14 +40,14 @@ flaps:
 
 # Checklist files, one per phase. Paths are relative to the project folder.
 checklists:
-  before_start: "checklists/before_start.txt"
-  after_start: "checklists/after_start.txt"
-  before_takeoff: "checklists/before_takeoff.txt"
-  after_takeoff: "checklists/after_takeoff.txt"
-  descent: "checklists/descent.txt"
-  landing: "checklists/landing.txt"
-  after_landing: "checklists/after_landing.txt"
-  securing: "checklists/securing.txt"
+  before_start: "checklists-tbm/before_start.txt"
+  after_start: "checklists-tbm/after_start.txt"
+  before_takeoff: "checklists-tbm/before_takeoff.txt"
+  after_takeoff: "checklists-tbm/after_takeoff.txt"
+  descent: "checklists-tbm/descent.txt"
+  landing: "checklists-tbm/landing.txt"
+  after_landing: "checklists-tbm/after_landing.txt"
+  securing: "checklists-tbm/securing.txt"
 
 # Voice commands. Phrase -> SimConnect event -> spoken read-back.
 # The app only ever runs commands from this list.
@@ -139,6 +139,30 @@ callouts:
     altitude_callouts_ft_agl: [1000, 500, 100]
     minimums_ft_agl: 200
     sink_rate_warning_fpm: -1000   # only below 1000 ft AGL
+    # Landing-rate verdict, spoken once at touchdown, from the
+    # vertical speed just before touchdown (Dec 19, 2026, from
+    # John's "Notes for Copilot Project" Google Doc). The rate
+    # is the descent rate in fpm; each band is up to that rate.
+    landing_rate:
+      - max_fpm: 100
+        text: "That was butter Captain!"
+      - max_fpm: 200
+        text: "Nice landing Captain"
+      - max_fpm: 300
+        text: "Good landing Captain"
+      - max_fpm: 400
+        text: "Good and firm Captain"
+      - max_fpm: 500
+        text: "Pretty firm landing Captain"
+      - max_fpm: null   # over 500 fpm
+        text: "We better get maintenance to check the gear Captain"
+  descent:
+    # "1000 to go to [target altitude]" — when descending to
+    # the autopilot's selected altitude, call out 1000 ft
+    # before reaching it (Dec 19, 2026, from John's notes).
+    # The target is the autopilot altitude lock var; if no
+    # altitude is selected, this callout stays silent.
+    target_altitude_callout_ft: 1000
   # TODO: gear-not-down warning below 500 ft AGL on approach (add in Phase 3).
 
 # How the app listens. Matches the decisions made Nov 28, 2026.

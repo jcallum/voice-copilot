@@ -8,7 +8,14 @@
 # HOW TO RUN IT (on the sim PC):
 #   1. In the voice-copilot folder: python main.py
 #      MSFS is optional at startup: checklists work without it.
-#      Commands need MSFS running with a TBM 850 flight loaded.
+#      Commands need MSFS running with a flight loaded.
+#      Dec 22, 2026: plain "python main.py" now reads the
+#      aircraft title from the sim and loads that aircraft —
+#      Bonanza when a Bonanza is loaded, TBM otherwise
+#      (see aircraft.py). To force one, name it:
+#      "python main.py bonanza" or "python main.py tbm".
+#      Either way, the speeds, commands, callouts and
+#      checklists come from that aircraft's yaml.
 #   2. Idle, say either:
 #        - a sim command, e.g. "gear up" or "flaps landing" — it
 #          runs in the sim with the Phase 2 safety checks and
@@ -85,13 +92,25 @@ except ImportError:
     SimLink = None
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-PROFILE_PATH = os.path.join(_HERE, "tbm850.yaml")
+
+# Aircraft choice lives in aircraft.py (Dec 22, 2026): an
+# explicit name on the command line wins, otherwise the sim
+# title at startup picks the aircraft, defaulting to the TBM.
+from aircraft import select_profile
 
 
 def main():
-    with open(PROFILE_PATH, encoding="utf-8") as f:
+    # Pick the aircraft first: this probes the sim once when
+    # no aircraft is named, and returns the connected link
+    # (or None) so it is not connected twice. An explicit
+    # name returns sim=None and main.py connects below.
+    _name, profile_path, sim, title = select_profile(
+        sys.argv, SimLink, _HERE)
+    with open(profile_path, encoding="utf-8") as f:
         profile = yaml.safe_load(f)
-    checklists = load_checklists(PROFILE_PATH)
+    print(f"Aircraft: {profile.get('aircraft', {}).get('name', profile_path)}",
+          flush=True)
+    checklists = load_checklists(profile_path)
     table = CommandTable(profile)
 
     # Checklist start phrases, plus the replies after each item.
@@ -112,19 +131,34 @@ def main():
 
     speaker = Speaker()
 
-    # Try the sim, but do not exit if MSFS is not running —
-    # checklists still work without it.
-    sim = None
+    # The sim: either the link the auto-detect probe already
+    # opened (plain "python main.py"), or a fresh connection
+    # when an aircraft was named. Either way, do not exit if
+    # MSFS is not running — checklists still work without it.
+    # The probe link was built with the TBM profile, so point
+    # its expected title at the profile actually chosen.
     sim_connected = False
-    if SimLink is not None:
-        sim = SimLink()
+    if sim is not None:
+        # Auto-detected: the probe connected quietly, so say
+        # once what it found and which aircraft that picked.
+        sim.profile = profile
+        sim_connected = True
+        print(f"Connected. Aircraft is {title}. "
+              f"Detected {_name} — loading {profile_path}.",
+              flush=True)
+    elif len(sys.argv) > 1 and SimLink is not None:
+        # Named aircraft: the probe never ran, so connect now.
+        # (With no name and no sim, the probe already tried
+        # and failed — do not try, and print the error, twice.)
+        sim = SimLink(profile_path)
         sim_connected = sim.connect()
     if not sim_connected:
         print("No simulator connection — checklists work, "
               "sim commands will say so.", flush=True)
 
     try:
-        listener = Listener(extra_phrases=extra_phrases)
+        listener = Listener(profile_path=profile_path,
+                            extra_phrases=extra_phrases)
     except RuntimeError as e:
         print(e, file=sys.stderr)
         speaker.stop()
@@ -188,6 +222,16 @@ def main():
                   flush=True)
             speak("Simulator is not connected.")
             return
+        # Dec 19, 2026 (John's notes): if airborne and a flaps
+        # command comes in, say "Speed check" first, then the
+        # safety check in commands.py decides whether the speed
+        # is within the flap limits — if it is, the flaps move.
+        if phrase.startswith("flaps "):
+            try:
+                if not sim.state().get("on_ground"):
+                    speak("Speed check")
+            except Exception:
+                pass
         ok, message = table.run(phrase, sim)
         print(f"Heard {phrase!r} -> {message}", flush=True)
         speak(message)
@@ -214,7 +258,7 @@ def main():
     watcher = None
     if sim_connected:
         watcher = CalloutWatcher(
-            PROFILE_PATH, speak, sim.state,
+            profile_path, speak, sim.state,
             busy=lambda: state["running"])
         watcher.start()
 

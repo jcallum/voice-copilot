@@ -1,0 +1,10 @@
+# After Takeoff — TBM 850
+# Format: Item: Response
+# Source: TBM_Checklist.pdf (John's checklist)
+
+Gear: UP
+Flaps: RETRACTED
+Yaw Damper: ON
+Climb power/850 Mode: SET
+Landing lights: OFF
+Altimeter: SET

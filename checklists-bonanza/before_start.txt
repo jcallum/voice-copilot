@@ -1,0 +1,17 @@
+# Before Starting Engine - Bonanza A36
+# Format: Item: Response
+# Source: Black Square Bonanza Professional User Guide, Normal Checklists (pp. 130-132)
+# Draft Dec 19, 2026 - edit freely; not wired into the app yet.
+
+Preflight Inspection: Complete
+Control Locks: Stowed
+Parking Brake: Set
+Flaps: Up
+Oxygen Pressure: Checked
+Throttle: Closed
+Propeller: High RPM
+Mixture: Full Rich
+Landing Gear: Down
+Fuel Selector: Fullest Tank
+Beacon Light: On
+Fuel Quantities: Checked

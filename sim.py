@@ -67,19 +67,29 @@ class SimLink:
         self.aq = None
         self._events = {}  # event name -> mapped SimConnect event
 
-    def connect(self):
+    def connect(self, quiet=False):
         """Connect to MSFS. Returns True if connected, False if not.
 
         Only works while MSFS is running with a flight loaded, on
         this same PC.
+
+        quiet=True is for the aircraft auto-detect probe in
+        aircraft.py (Dec 22, 2026): it reads the title without
+        printing, so the caller can print one line once it knows
+        which aircraft was detected — and so a missing sim does
+        not print a scary-looking error twice.
         """
         try:
             self.sm = SimConnect()
         except Exception as e:
-            print(f"Could not connect to the simulator: {e}", flush=True)
+            if not quiet:
+                print(f"Could not connect to the simulator: {e}",
+                      flush=True)
             return False
         # 500 ms cache, so verification polling sees fresh numbers.
         self.aq = AircraftRequests(self.sm, _time=500)
+        if quiet:
+            return True
         title = self.get("TITLE")
         expected = self.profile.get("aircraft", {}).get("sim_title")
         if title:
@@ -111,6 +121,25 @@ class SimLink:
         except Exception:
             return None
 
+    def get_first(self, *names):
+        """Read the first of several names that answers.
+
+        Dec 21, 2026 (TBM Test 4): every variable that returns a
+        value in flight uses an underscore name (AIRSPEED_INDICATED,
+        PLANE_ALT_ABOVE_GROUND, GEAR_TOTAL_PCT_EXTENDED, ...),
+        while the two space-named ones checked so far return None
+        (VERTICAL SPEED, KOHLSMAN SETTING MB — the latter also
+        None on the ground in the Dec 19 Bonanza run). The
+        underscore form is tried first and the space form is the
+        fallback, so a name that only answers one way still works,
+        and a name that answers neither still returns None.
+        """
+        for name in names:
+            value = self.get(name)
+            if value is not None:
+                return value
+        return None
+
     def state(self):
         """Current aircraft state, as a plain dict.
 
@@ -129,8 +158,19 @@ class SimLink:
             "airspeed": self.get("AIRSPEED_INDICATED"),
             # Dec 18, 2026 (Phase 3): vertical speed in fpm, for
             # the "positive rate" and "sink rate" callouts.
-            "vertical_speed": self.get("VERTICAL SPEED"),
+            # Dec 21, 2026 (Test 4): try the underscore name
+            # first — see get_first() above.
+            "vertical_speed": self.get_first(
+                "VERTICAL_SPEED", "VERTICAL SPEED"),
             "alt_agl": self.get("PLANE_ALT_ABOVE_GROUND"),
+            # Dec 19, 2026: for the "1000 to go to [altitude]"
+            # callout — indicated altitude, and the autopilot's
+            # selected altitude (0 / None when none is set).
+            "indicated_altitude": self.get_first(
+                "INDICATED_ALTITUDE", "INDICATED ALTITUDE"),
+            "autopilot_altitude": self.get_first(
+                "AUTOPILOT_ALTITUDE_LOCK_VAR",
+                "AUTOPILOT ALTITUDE LOCK VAR"),
             "on_ground": as_bool(self.get("SIM_ON_GROUND")),
             "light_landing": as_bool(self.get("LIGHT_LANDING_ON")),
             "light_taxi": as_bool(self.get("LIGHT_TAXI_ON")),
@@ -139,7 +179,8 @@ class SimLink:
             "pitot_heat": as_bool(self.get("PITOT_HEAT")),
             "pitot_heat_l": self.get("L:var_PitotHeatSwitch_L"),
             "pitot_heat_r": self.get("L:var_PitotHeatSwitch_R"),
-            "kohlsman_mb": self.get("KOHLSMAN SETTING MB"),
+            "kohlsman_mb": self.get_first(
+                "KOHLSMAN_SETTING_MB", "KOHLSMAN SETTING MB"),
         }
 
     def gear_pct_percent(self):

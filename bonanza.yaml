@@ -1,0 +1,222 @@
+# Bonanza A36 profile for the voice copilot — DRAFT, Dec 19, 2026
+# Normally aspirated A36 (piston), Black Square Bonanza Professional
+# v1.2. NOT the A36TC turbo or the B36TP turbine — those have
+# different V-speeds (see the manual's B36TP supplement, p. 155).
+#
+# Source: Black Square Bonanza Professional User Guide (2025),
+# V-Speeds p. 18, Aircraft Specifications pp. 16-17, Engine
+# Limitations p. 18. Values marked TODO still need confirming
+# in the sim, the same way the TBM speeds were confirmed.
+#
+# This file is a starting point for John's checklist work.
+# Wired into main.py Dec 21, 2026: run
+# "python main.py bonanza" to fly the Bonanza;
+# plain "python main.py" still flies the TBM.
+
+aircraft:
+  name: "Black Square Bonanza A36 Professional"
+  # Confirmed Dec 19, 2026 by running sim.py with a Bonanza
+  # flight loaded: TITLE was
+  # "Black Square A36 Bonanza Professional N6TQ" — the N6TQ
+  # is the tail number, so the app must match on the PREFIX
+  # "Black Square A36 Bonanza Professional", not the full
+  # string. (The TBM title has no tail number in it.)
+  sim_title: "Black Square A36 Bonanza Professional"
+  sim_title_prefix: true
+  engine: "Continental IO-550-B, 300 hp, normally aspirated"
+
+# All speeds in KIAS unless noted. From the Black Square manual, p. 18.
+speeds:
+  vs: 64         # stall, clean
+  vso: 52        # stall, landing configuration
+  vr: 71         # rotation speed
+  vx: 77         # best angle of climb
+  vy: 96         # best rate of climb
+  va: 139        # design maneuvering
+  vg: 110        # best glide speed
+  vfe: 123       # max FULL flap extension (30 deg)
+  # Vfa is NOT listed separately in the Black Square manual.
+  # The real A36 POH gives 154 KIAS for approach flaps (12 deg)
+  # and 124 KIAS full down. 154 is used here as a starting
+  # point — TODO: confirm against the airspeed indicator in
+  # the sim before relying on it.
+  vfa: 154       # max APPROACH flap extension — TODO confirm
+  vle: 152       # max gear extension
+  vle_retract: 152  # TODO: no separate retract limit in the manual
+  vno: 165       # max structural cruise — exceed only in clean air
+  vne: 205       # do not exceed
+  # vat: not given in the Black Square manual. 1.3 x Vso is
+  # about 68 kt; a typical A36 final approach is faster than
+  # that. TODO: pick from the manual's Approach checklist /
+  # POH and fill in here.
+  # vat: 80
+
+# Performance, normally aspirated A36 (manual p. 17).
+performance:
+  max_cruise_ktas: 174
+  normal_cruise_ktas: 169
+  economy_cruise_ktas: 143
+  rate_of_climb_fpm: 1230
+  service_ceiling_ft: 18500
+  max_takeoff_weight_lbs: 3600
+  max_landing_weight_lbs: 3600
+  empty_weight_lbs: 2145
+  fuel_total_gal: 80
+  fuel_usable_gal: 74
+
+# Engine limitations (manual p. 18).
+engine:
+  max_rpm: 2700
+  manifold_pressure_max_inhg: 29.6
+  cht_max_f: 460
+  egt_max_f: 1650
+  oil_temp_max_f: 240
+  oil_pressure_psi_min: 30
+  oil_pressure_psi_max: 100
+
+flaps:
+  # Handle positions for FLAPS_SET, same as the TBM.
+  # TODO: confirm the middle detent in the sim.
+  positions:
+    up: 0
+    takeoff: 1
+    landing: 2
+
+# Voice commands — same list as the TBM to start with.
+# The Bonanza has the same gear / flaps / lights / pitot
+# commands; pitot heat is likely LVAR-driven in Black Square
+# aircraft, as it was in the TBM — TODO: confirm in the sim.
+commands:
+  - phrase: "gear up"
+    event: "GEAR_UP"
+    readback: "Gear up"
+  - phrase: "gear down"
+    event: "GEAR_DOWN"
+    readback: "Gear down"
+  - phrase: "flaps up"
+    event: "FLAPS_SET"
+    value: 0
+    readback: "Flaps up"
+  - phrase: "flaps takeoff"
+    event: "FLAPS_SET"
+    value: 1
+    readback: "Flaps takeoff"
+  - phrase: "flaps landing"
+    event: "FLAPS_SET"
+    value: 2
+    readback: "Flaps landing"
+  - phrase: "landing lights on"
+    event: "LANDING_LIGHTS_SET"
+    value: 1
+    readback: "Landing lights on"
+  - phrase: "landing lights off"
+    event: "LANDING_LIGHTS_SET"
+    value: 0
+    readback: "Landing lights off"
+  - phrase: "taxi lights on"
+    event: "TAXI_LIGHTS_SET"
+    value: 1
+    readback: "Taxi lights on"
+  - phrase: "taxi lights off"
+    event: "TAXI_LIGHTS_SET"
+    value: 0
+    readback: "Taxi lights off"
+  - phrase: "strobe lights on"
+    event: "STROBES_SET"
+    value: 1
+    readback: "Strobe lights on"
+  - phrase: "strobe lights off"
+    event: "STROBES_SET"
+    value: 0
+    readback: "Strobe lights off"
+  - phrase: "nav lights on"
+    event: "NAV_LIGHTS_SET"
+    value: 1
+    readback: "Nav lights on"
+  - phrase: "nav lights off"
+    event: "NAV_LIGHTS_SET"
+    value: 0
+    readback: "Nav lights off"
+  - phrase: "pitot heat on"
+    event: "PITOT_HEAT_SET"
+    value: 1
+    readback: "Pitot heat on"
+  - phrase: "pitot heat off"
+    event: "PITOT_HEAT_SET"
+    value: 0
+    readback: "Pitot heat off"
+  - phrase: "set altimeter"
+    event: "BAROMETRIC"
+    readback: "Altimeter set"
+  - phrase: "altimeter set"
+    event: "BAROMETRIC"
+    readback: "Altimeter set"
+
+# Monitoring callouts — draft, scaled down from the TBM.
+# Airspeed alive is the same 40 kt; Vr is 71 kt here.
+callouts:
+  takeoff:
+    airspeed_alive_kias: 40
+    vr_kias: 71
+    v2_kias: 85   # TODO: single-engine piston has no real V2;
+                  # 85 kt is a draft — pick from your checklist
+    positive_rate_vs_fpm: 100
+  landing:
+    altitude_callouts_ft_agl: [1000, 500, 100]
+    minimums_ft_agl: 200
+    sink_rate_warning_fpm: -1000
+    landing_rate:
+      - max_fpm: 100
+        text: "That was butter Captain!"
+      - max_fpm: 200
+        text: "Nice landing Captain"
+      - max_fpm: 300
+        text: "Good landing Captain"
+      - max_fpm: 400
+        text: "Good and firm Captain"
+      - max_fpm: 500
+        text: "Pretty firm landing Captain"
+      - max_fpm: null
+        text: "We better get maintenance to check the gear Captain"
+  descent:
+    target_altitude_callout_ft: 1000
+
+# Checklists — John's revised files, received Dec 21, 2026
+# ("Revised BE36 Checklists.zip", by email). 8 files, 50 items.
+# He deleted 9 of the original 16 draft files as Normal
+# Procedures, not checklists (Approach, Climb, Cruise, the
+# three Engine Starts, Max Continuous Power, Runup, Takeoff),
+# renamed before_starting.txt to before_start.txt, and added
+# a new after_takeoff.txt — so 16 - 9 = 7, plus the new one
+# is 8. That is the count mismatch he asked about.
+# Files live in checklists-bonanza/, NOT in checklists-tbm/ —
+# checklists-tbm/ is the TBM's, and the filenames overlap.
+# Run "python main.py bonanza" to fly the Bonanza;
+# plain "python main.py" still flies the TBM.
+checklists:
+  before_start: "checklists-bonanza/before_start.txt"
+  after_start: "checklists-bonanza/after_start.txt"
+  before_takeoff: "checklists-bonanza/before_takeoff.txt"
+  after_takeoff: "checklists-bonanza/after_takeoff.txt"
+  descent: "checklists-bonanza/descent.txt"
+  landing: "checklists-bonanza/landing.txt"
+  after_landing: "checklists-bonanza/after_landing.txt"
+  securing: "checklists-bonanza/securing.txt"
+
+# Sim test, Dec 19, 2026 (John, short flight, on the ground):
+#   title: "Black Square A36 Bonanza Professional N6TQ"
+#   gear_pct 100%, gear_handle 1 — gear down, reads correctly.
+#   flaps_index 0 — flaps up, reads correctly.
+#   airspeed 6.1 kt, alt_agl 3.2 ft, on_ground True.
+#   light_landing/taxi/strobe/nav all False — all four light
+#   states read correctly, so the sim-state lights check
+#   will work on the Bonanza.
+#   pitot_heat False (standard var reads), but
+#   pitot_heat_l / pitot_heat_r are None — the TBM LVAR
+#   names do not read on the Bonanza, so pitot heat is
+#   still an open question, same as the TBM.
+#   vertical_speed None and kohlsman_mb None on the ground
+#   in this run — TODO: check both again in flight.
+# Still to test in the Bonanza: flaps takeoff detent
+# (does 8192 land on the middle detent?), pitot heat
+# switch movement, and the lights commands themselves.

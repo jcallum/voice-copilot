@@ -42,6 +42,7 @@ class CommandTable:
         self.profile = profile
         speeds = profile.get("speeds", {})
         self.vfe = speeds.get("vfe", 122)   # max full flap, kts
+        self.vfa = speeds.get("vfa", 178)   # max approach flap, kts
         self.vle = speeds.get("vle", 178)   # max gear extension, kts
         self.commands = {}
         for cmd in profile.get("commands", []):
@@ -117,10 +118,17 @@ class CommandTable:
                         f"Maximum {self.vle} knots.")
         if event == "FLAPS_SET" and value == 2:
             # Full flap (landing). Approach flap (value 1) has its
-            # own limit, Vfa 178, and is not checked here.
+            # own limit, Vfa 178, checked below.
             if airspeed is not None and airspeed > self.vfe:
                 return (f"Flaps landing refused, too fast. "
                         f"Maximum {self.vfe} knots.")
+        if event == "FLAPS_SET" and value == 1:
+            # Approach flap (takeoff). Dec 19, 2026: the flaps
+            # speed check in John's notes covers every flap
+            # change, so this limit is enforced too.
+            if airspeed is not None and airspeed > self.vfa:
+                return (f"Flaps takeoff refused, too fast. "
+                        f"Maximum {self.vfa} knots.")
         return None
 
     # -- already in the asked-for state? --------------------------------
@@ -181,8 +189,35 @@ class CommandTable:
                 lambda: self._light_state(event, sim) == wanted,
                 timeout=3.0)
         if event == "GEAR_UP":
-            # Gear takes a few seconds to travel.
-            ok = sim.wait_for(sim.gear_is_up, timeout=8.0)
+            # Gear takes a few seconds to travel. Dec 20, 2026
+            # (TBM Test 3): the 8-second check timed out with
+            # the gear still moving — 37.6% extended on "gear
+            # up", 60.0% on "gear down", handle already correct
+            # in both cases. The TBM's gear evidently takes
+            # longer than 8 seconds to travel in the sim, so
+            # give it 20 seconds before saying it did not move.
+            ok = sim.wait_for(sim.gear_is_up, timeout=20.0)
+            if ok:
+                # Dec 22, 2026 (John's diagnostic): print vertical
+                # speed right after the gear is raised, at the
+                # moment "positive rate" should fire. None means
+                # the sim never returns it; 0 means it returns
+                # it stuck at zero; a real positive number means
+                # it works and the fault is elsewhere. Indicated
+                # altitude and height above ground are printed
+                # alongside, since the fallbacks estimate vertical
+                # speed from them.
+                try:
+                    state = sim.state()
+                    print(f"(Diagnostic after gear up: "
+                          f"vertical_speed={state.get('vertical_speed')} "
+                          f"fpm, indicated_altitude="
+                          f"{state.get('indicated_altitude')} ft, "
+                          f"height_above_ground="
+                          f"{state.get('alt_agl')} ft)",
+                          flush=True)
+                except Exception:
+                    pass
             if not ok:
                 # Dec 19, 2026: print what the sim actually
                 # reported, so the next fix is based on numbers,
@@ -193,7 +228,7 @@ class CommandTable:
                       flush=True)
             return ok
         if event == "GEAR_DOWN":
-            ok = sim.wait_for(sim.gear_is_down, timeout=8.0)
+            ok = sim.wait_for(sim.gear_is_down, timeout=20.0)
             if not ok:
                 print(f"(Gear down check failed: pct="
                       f"{sim.gear_pct_percent()}, handle="

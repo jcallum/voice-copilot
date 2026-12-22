@@ -1,0 +1,9 @@
+# Descent - Bonanza A36
+# Format: Item: Response
+# Source: Black Square Bonanza Professional User Guide, Normal Checklists (pp. 130-132)
+# Draft Dec 19, 2026 - edit freely; not wired into the app yet.
+
+Cowl Flaps: Closed
+ATIS: Obtained
+NAV Aids: Set
+Altimeter: Set
