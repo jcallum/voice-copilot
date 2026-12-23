@@ -29,6 +29,7 @@ aircraft:
 speeds:
   vs: 64         # stall, clean
   vso: 52        # stall, landing configuration
+  vapp_kias: 73  # approach speed = 1.3 x Vso + 5 kt (67.6 + 5, rounded) — John, Dec 22, 2026
   vr: 71         # rotation speed
   vx: 77         # best angle of climb
   vy: 96         # best rate of climb
@@ -89,10 +90,10 @@ flaps:
 commands:
   - phrase: "gear up"
     event: "GEAR_UP"
-    readback: "Gear up"
+    readback: "Gear is up"
   - phrase: "gear down"
     event: "GEAR_DOWN"
-    readback: "Gear down"
+    readback: "Gear is down"
   - phrase: "flaps up"
     event: "FLAPS_SET"
     value: 0
@@ -151,6 +152,12 @@ commands:
   - phrase: "altimeter set"
     event: "BAROMETRIC"
     readback: "Altimeter set"
+  - phrase: "clear left"
+    event: "SPEAK_ONLY"
+    readback: "Clear right"
+  - phrase: "clear right"
+    event: "SPEAK_ONLY"
+    readback: "Clear left"
 
 # Monitoring callouts — draft, scaled down from the TBM.
 # Airspeed alive is the same 40 kt; Vr is 71 kt here.
@@ -164,6 +171,18 @@ callouts:
   landing:
     altitude_callouts_ft_agl: [1000, 500, 100]
     minimums_ft_agl: 200
+    # Dec 22, 2026: "Approach stable" at the 500 ft gate (FAA
+    # stabilized-approach criteria, Airplane Flying Handbook
+    # ch. 9). Stable = gear down, flaps landing, airspeed
+    # Vapp -5 / +10 kt, sink 100-1000 fpm, bank under 15 deg.
+    # Glidepath is not checked in v1 (no simple ILS variable).
+    stable_approach:
+      check_ft_agl: 500
+      speed_below_vapp_kt: 5
+      speed_above_vapp_kt: 10
+      min_sink_fpm: 100
+      max_sink_fpm: 1000
+      max_bank_deg: 15
     sink_rate_warning_fpm: -1000
     landing_rate:
       - max_fpm: 100

@@ -4,8 +4,8 @@
 # pilot-monitoring callouts, the same ones a human pilot monitoring
 # would say. Informational ONLY — it never sends any event to the
 # sim and never acts on a callout by itself. After "positive rate"
-# it asks "gear up?" and waits: the pilot must say "gear up" as a
-# normal command. The watcher never raises the gear itself.
+# it stays silent (Dec 23, 2026): the pilot says "gear up" when
+# he is ready. The watcher never raises the gear itself.
 #
 # HOW IT WORKS
 #   watcher = CalloutWatcher(profile_path, speak, sim.state,
@@ -33,7 +33,11 @@
 #     "rotate"         — at Vr (85 kt).
 #     "V2"             — at V2 (110 kt).
 #     "positive rate"  — airborne, vertical speed above 100 fpm.
-#     "gear up?"       — once, right after "positive rate".
+#   Dec 23, 2026 (John, after the Dec 23 Bonanza flight): after
+#   "positive rate" the watcher used to ask "gear up?" — it no
+#   longer does. The pilot says "gear up" when he is ready; the
+#   copilot must not prompt it, and its confirmation after the
+#   command is "Gear is up", a state, not another instruction.
 #   Landing, in descending order:
 #     "1000 to go", "500", "minimums" (200 ft), "100"
 #     — as the aircraft descends through those heights AGL.
@@ -41,12 +45,34 @@
 #     while below 1000 ft AGL. At most once every 10 seconds
 #     while the condition holds.
 #   Dec 19, 2026 (from John's "Notes for Copilot Project" Doc):
-#     "1000 to go to [target altitude]" — when descending to
-#     the autopilot's selected altitude, once, 1000 ft above it.
+#     "1000 to go to [target altitude]" — when climbing or
+#     descending to the autopilot's selected altitude, once,
+#     1000 ft before it. Dec 23, 2026: it only fired on
+#     descent (the old code required vertical speed below 0),
+#     so a climb to 7500 ft got no callout at 6500 ft.
+#     It now fires both ways — descending through target + 1000
+#     ft, and climbing through target - 1000 ft.
 #     Landing-rate verdict at touchdown — from the vertical
 #     speed just before touchdown, e.g. under 100 fpm:
 #     "That was butter Captain!", over 500 fpm: "We better get
 #     maintenance to check the gear Captain".
+#   Dec 22, 2026: "Approach stable" at 500 ft AGL — the FAA
+#   stabilized-approach gate (Airplane Flying Handbook, ch. 9):
+#   by 500 ft AGL in VMC the aircraft must be in landing
+#   configuration, on speed, and sinking no more than 1000 fpm,
+#   or go around. Vapp is 1.3 x Vso + 5 kt (John, Dec 22, 2026):
+#   Bonanza 73 kt (Vso 52), TBM 90 kt (Vso 65). Stable means
+#   airspeed Vapp -5 to Vapp +10, gear down, flaps landing,
+#   descent 100 to 1000 fpm — the lower bound is 100, not 500,
+#   because a 3-degree path at 73 kt is only about 365 fpm
+#   (groundspeed x 5) — and bank under 15 degrees. Glidepath
+#   is NOT checked in v1: there is no simple "on glidepath"
+#   variable without ILS data. If the check passes it says
+#   "Approach stable"; if not, "Approach unstable" plus the
+#   reason(s), e.g. "Approach unstable, too fast". A value the
+#   sim did not return is skipped, never counted as a fault —
+#   and if airspeed, gear, flaps or vertical speed is missing
+#   entirely, the callout stays silent rather than guessing.
 #   Dec 20, 2026 (TBM Test 3): if the sim returns no vertical
 #     speed at all, it is estimated from the indicated
 #     altitude changing between polls — see update().
@@ -116,6 +142,27 @@ class CalloutWatcher:
         descent = callouts.get("descent", {})
         self.target_callout_ft = descent.get(
             "target_altitude_callout_ft", 1000)
+        # Stable approach, Dec 22, 2026. Vapp: explicit in the
+        # profile if given, else 1.3 x Vso + 5 kt, rounded.
+        speeds = profile.get("speeds", {})
+        vso = speeds.get("vso")
+        vapp = speeds.get("vapp_kias")
+        if vapp is None and vso is not None:
+            # Round half up, not Python's banker's rounding:
+            # 1.3 x 65 = 84.5 must be 85, not 84.
+            vapp = int(1.3 * float(vso) + 5 + 0.5)
+        self.vapp = vapp
+        self.vref = (int(1.3 * float(vso) + 0.5)
+                     if vso is not None else None)
+        flaps_cfg = profile.get("flaps", {}).get("positions", {})
+        self.flaps_landing_index = flaps_cfg.get("landing", 2)
+        stable = landing.get("stable_approach", {})
+        self.stable_check_ft = stable.get("check_ft_agl", 500)
+        self.stable_speed_low = stable.get("speed_below_vapp_kt", 5)
+        self.stable_speed_high = stable.get("speed_above_vapp_kt", 10)
+        self.stable_max_sink_fpm = stable.get("max_sink_fpm", 1000)
+        self.stable_min_sink_fpm = stable.get("min_sink_fpm", 100)
+        self.stable_max_bank_deg = stable.get("max_bank_deg", 15)
 
         # speak(text) speaks a line; get_state() returns sim.state().
         # busy() is True while a checklist is running — callouts
@@ -129,7 +176,6 @@ class CalloutWatcher:
         self._pending = []  # callouts due, waiting for a free moment
         self._takeoff_spoken = set()
         self._landing_spoken = set()
-        self._gear_prompted = False
         self._above_1500 = False
         self._last_sink_warning = 0.0
         self._prev_alt = None
@@ -147,6 +193,54 @@ class CalloutWatcher:
         self._flew = False
         self._target_spoken_for = None
         self._last_target = None
+
+    def _stable_approach_text(self, state, vs):
+        """"Approach stable" / "Approach unstable, ..." at the
+        500 ft gate, or None if the sim did not return enough to
+        judge (airspeed, gear, flaps or vertical speed missing).
+        state is a sim.state() dict; vs is the vertical speed
+        after the fallback estimate in update()."""
+        airspeed = _as_float(state.get("airspeed"))
+        if airspeed is None or vs is None or self.vapp is None:
+            return None
+        gear_pct = state.get("gear_pct_percent")
+        if gear_pct is None:
+            gear_pct = state.get("gear_pct")
+        if gear_pct is not None:
+            gear_pct = _as_float(gear_pct)
+            if gear_pct is not None and gear_pct <= 1.0:
+                gear_pct *= 100.0
+        flaps = state.get("flaps_index")
+        if flaps is not None:
+            try:
+                flaps = int(flaps)
+            except (TypeError, ValueError):
+                flaps = None
+        if gear_pct is None or flaps is None:
+            return None
+        bank = _as_float(state.get("bank_deg"))
+        throttle = _as_float(state.get("throttle_pct"))
+        reasons = []
+        if gear_pct < 95:
+            reasons.append("gear not down")
+        if flaps != self.flaps_landing_index:
+            reasons.append("flaps not landing")
+        if airspeed > self.vapp + self.stable_speed_high:
+            reasons.append("too fast")
+        elif airspeed < self.vapp - self.stable_speed_low:
+            reasons.append("too slow")
+        sink = -vs  # vs is negative in a descent
+        if sink > self.stable_max_sink_fpm:
+            reasons.append("sinking too fast")
+        elif sink < self.stable_min_sink_fpm:
+            reasons.append("not descending")
+        if bank is not None and abs(bank) > self.stable_max_bank_deg:
+            reasons.append("bank too steep")
+        if throttle is not None and throttle <= 5:
+            reasons.append("power at idle")
+        if reasons:
+            return "Approach unstable, " + ", ".join(reasons)
+        return "Approach stable"
 
     def _landing_rate_text(self, descent_rate_fpm):
         """Verdict for a touchdown at this descent rate (fpm)."""
@@ -261,10 +355,20 @@ class CalloutWatcher:
         # (above 50 ft at some point). The rate is the vertical
         # speed just before touchdown — the last airborne poll,
         # since the sim only reports it twice a second.
+        # Dec 22, 2026 (refly): no landing verdict at all, even
+        # though the flight had "1000 to go", "500", "minimums"
+        # and "100". The old code only fired when the last
+        # airborne vertical speed was below -50 fpm — a gentle
+        # flare brings that to near zero (or the sim returns no
+        # vertical speed on that one poll), so a soft landing
+        # got silence instead of "That was butter Captain!".
+        # Fire on every real touchdown after a flight; use the
+        # last airborne vertical speed if there is one, else 0
+        # (a 0 fpm touchdown is butter by definition).
         if on_ground and self._prev_on_ground is False \
-                and self._flew and self._prev_vs is not None \
-                and self._prev_vs < -50:
-            due.append(self._landing_rate_text(-self._prev_vs))
+                and self._flew:
+            rate = -self._prev_vs if self._prev_vs is not None else 0
+            due.append(self._landing_rate_text(rate))
             self._flew = False
 
         # Actually airborne above 50 ft: this was a real flight,
@@ -283,7 +387,6 @@ class CalloutWatcher:
         if on_ground and airspeed is not None \
                 and airspeed < self.airspeed_alive:
             self._takeoff_spoken = set()
-            self._gear_prompted = False
 
         # Climbing back above 1500 ft AGL (takeoff, or a go-around):
         # start fresh for the next approach.
@@ -320,13 +423,9 @@ class CalloutWatcher:
                 and "positive rate" not in self._takeoff_spoken:
             due.append("positive rate")
             self._takeoff_spoken.add("positive rate")
-        # Ask "gear up?" once, after positive rate — and wait.
-        # The pilot says "gear up" as a normal command; the
-        # watcher never raises the gear itself.
-        if "positive rate" in self._takeoff_spoken \
-                and not self._gear_prompted:
-            due.append("gear up?")
-            self._gear_prompted = True
+        # Dec 23, 2026: no "gear up?" prompt after positive
+        # rate (see header). The pilot says "gear up" when he
+        # is ready; the watcher never raises the gear itself.
 
         # --- Landing ---
         # Only while airborne and descending through a height —
@@ -347,18 +446,38 @@ class CalloutWatcher:
                     and "minimums" not in self._landing_spoken:
                 due.append("minimums")
                 self._landing_spoken.add("minimums")
-        # "1000 to go to [target altitude]" (Dec 19, 2026):
-        # descending to the autopilot's selected altitude —
-        # call out once, 1000 ft above it. Only while airborne
-        # and descending, and only when an altitude is actually
-        # selected (a target of 0 / None stays silent).
-        if not on_ground and vs is not None and vs < 0 \
+            # Stable-approach gate (Dec 22, 2026): descending
+            # through the check height, once per approach. The
+            # "500" callout above fires first, then this one.
+            if self._prev_alt > self.stable_check_ft >= alt \
+                    and "stable" not in self._landing_spoken:
+                text = self._stable_approach_text(state, vs)
+                if text is not None:
+                    due.append(text)
+                self._landing_spoken.add("stable")
+        # "1000 to go to [target altitude]" (Dec 19, 2026;
+        # climb case fixed Dec 23, 2026): climbing or descending
+        # to the autopilot's selected altitude — call out once,
+        # 1000 ft before it. Only while airborne, and only when
+        # an altitude is actually selected (a target of 0 / None
+        # stays silent). Descending: through target + 1000 ft.
+        # Climbing: through target - 1000 ft.
+        if not on_ground and vs is not None \
                 and indicated_alt is not None \
                 and self._prev_indicated_alt is not None \
                 and target_alt is not None and target_alt > 0 \
                 and self._target_spoken_for != target_alt:
-            crossing = target_alt + self.target_callout_ft
-            if self._prev_indicated_alt > crossing >= indicated_alt:
+            if vs < 0:
+                crossing = target_alt + self.target_callout_ft
+                crossed = (self._prev_indicated_alt > crossing
+                           >= indicated_alt)
+            elif vs > 0:
+                crossing = target_alt - self.target_callout_ft
+                crossed = (self._prev_indicated_alt < crossing
+                           <= indicated_alt)
+            else:
+                crossed = False
+            if crossed:
                 due.append(
                     f"1000 to go to {int(round(target_alt))} feet")
                 self._target_spoken_for = target_alt
@@ -393,6 +512,14 @@ if __name__ == "__main__":
     print(f"1000 to go to target altitude: "
           f"{watcher.target_callout_ft} ft above the autopilot "
           f"selected altitude")
+    print(f"stable approach: Vapp {watcher.vapp} kt "
+          f"(Vref {watcher.vref} kt), check at "
+          f"{watcher.stable_check_ft} ft AGL, "
+          f"Vapp -{watcher.stable_speed_low}/"
+          f"+{watcher.stable_speed_high} kt, sink "
+          f"{watcher.stable_min_sink_fpm}-"
+          f"{watcher.stable_max_sink_fpm} fpm, "
+          f"bank under {watcher.stable_max_bank_deg} deg")
     print("landing-rate verdicts: " +
           ", ".join(f"up to {m} fpm: {t!r}"
                     for m, t in watcher.landing_rate_bands

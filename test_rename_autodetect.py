@@ -91,6 +91,13 @@ def main():
         "Black Square A36 Bonanza Professional N6TQ") == "bonanza"
     assert detect_profile_name(
         "Black Square A36 Bonanza Professional") == "bonanza"
+    # SimConnect returns TITLE as bytes — the Dec 22 bug:
+    # str(b"...") starts with "b'", so the Bonanza title
+    # matched nothing and defaulted to the TBM.
+    assert detect_profile_name(
+        b"Black Square A36 Bonanza Professional N6TQ") == "bonanza"
+    assert detect_profile_name(
+        b"Black Square TBM 850 Feather Red") == "tbm"
     assert detect_profile_name(None) == DEFAULT_NAME
     assert detect_profile_name("") == DEFAULT_NAME
     assert detect_profile_name("Asobo C172 Skyhawk") == DEFAULT_NAME
@@ -112,13 +119,14 @@ def main():
 
     # 4. Probe + selection, with a fake sim.
     FakeLink.calls = []
-    FakeLink.next_title = "Black Square A36 Bonanza Professional N6TQ"
+    FakeLink.next_title = b"Black Square A36 Bonanza Professional N6TQ"
     name, path, sim, title = select_profile(
         ["main.py"], FakeLink, _HERE)
     assert name == "bonanza", f"detected {name}, expected bonanza"
     assert path.endswith("bonanza.yaml")
     assert sim is FakeLink.calls[0], "probe link was not returned"
-    assert title == FakeLink.next_title
+    assert title == "Black Square A36 Bonanza Professional N6TQ", (
+        f"probe title was not decoded: {title!r}")
     FakeLink.calls = []
     FakeLink.next_title = "Black Square TBM 850 Feather Red"
     name, path, sim, title = select_profile(

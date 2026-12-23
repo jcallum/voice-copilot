@@ -50,6 +50,15 @@ REPEAT_WORDS = ("repeat",)
 SKIP_WORDS = ("skip",)
 STOP_WORDS = ("stop", "stop checklist", "copilot stop")
 
+# Single words that must NOT count on their own as a checklist
+# response, even though they appear in a multi-word response.
+# Dec 22, 2026: "high" — from "High RPM" — was in the grammar
+# as a bare word, and cockpit static kept triggering it, hundreds
+# of times a flight, flooding the log. The pilot should say the
+# full "high rpm", which stays in the grammar. "high" alone now
+# does nothing, in a checklist or idle.
+_SINGLE_WORD_EXCLUDE = {"high"}
+
 # Words a pilot says in full that a checklist file abbreviates.
 # e.g. the file says "FULL FWD", the pilot says "full forward".
 _EXPANSIONS = {
@@ -83,9 +92,14 @@ def response_variants(response):
     # "down" counts for "down 3 green" — the pilot need not say
     # the whole phrase.
     for word in whole.split():
+        if word in _SINGLE_WORD_EXCLUDE:
+            continue
         variants.add(word)
         variants.add(_EXPANSIONS.get(word, word))
     variants.discard("")
+    # Bare "high" never counts, whole or split — see
+    # _SINGLE_WORD_EXCLUDE above. Say "high rpm", or "checked".
+    variants.discard("high")
     return sorted(variants)
 
 

@@ -1,9 +1,0 @@
-# Securing — TBM 850
-# Format: Item: Response
-# Source: TBM_Checklist.pdf (John's checklist)
-
-Parking brake: SET
-Avionics: OFF
-External lights: OFF
-Source Selector: OFF
-Crash Bar: DOWN

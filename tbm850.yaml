@@ -14,6 +14,7 @@ aircraft:
 speeds:
   vs: 81         # stall, clean
   vso: 65        # stall, landing configuration
+  vapp_kias: 90  # approach speed = 1.3 x Vso + 5 kt (84.5 + 5, rounded) — John, Dec 22, 2026
   vx: 95         # best angle of climb
   vy: 123        # best rate of climb
   vr: 85         # rotation speed (confirmed in manual)
@@ -54,10 +55,10 @@ checklists:
 commands:
   - phrase: "gear up"
     event: "GEAR_UP"
-    readback: "Gear up"
+    readback: "Gear is up"
   - phrase: "gear down"
     event: "GEAR_DOWN"
-    readback: "Gear down"
+    readback: "Gear is down"
   - phrase: "flaps up"
     event: "FLAPS_SET"
     value: 0
@@ -120,6 +121,12 @@ commands:
   - phrase: "altimeter set"
     event: "BAROMETRIC"
     readback: "Altimeter set"
+  - phrase: "clear left"
+    event: "SPEAK_ONLY"
+    readback: "Clear right"
+  - phrase: "clear right"
+    event: "SPEAK_ONLY"
+    readback: "Clear left"
   # Yaw damper is likely an LVAR in the Black Square TBM 850, not a standard
   # event. TODO: confirm the variable name in the sim before enabling.
   # - phrase: "yaw damper on"
@@ -138,6 +145,18 @@ callouts:
   landing:
     altitude_callouts_ft_agl: [1000, 500, 100]
     minimums_ft_agl: 200
+    # Dec 22, 2026: "Approach stable" at the 500 ft gate (FAA
+    # stabilized-approach criteria, Airplane Flying Handbook
+    # ch. 9). Stable = gear down, flaps landing, airspeed
+    # Vapp -5 / +10 kt, sink 100-1000 fpm, bank under 15 deg.
+    # Glidepath is not checked in v1 (no simple ILS variable).
+    stable_approach:
+      check_ft_agl: 500
+      speed_below_vapp_kt: 5
+      speed_above_vapp_kt: 10
+      min_sink_fpm: 100
+      max_sink_fpm: 1000
+      max_bank_deg: 15
     sink_rate_warning_fpm: -1000   # only below 1000 ft AGL
     # Landing-rate verdict, spoken once at touchdown, from the
     # vertical speed just before touchdown (Dec 19, 2026, from

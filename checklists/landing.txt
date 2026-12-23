@@ -1,9 +1,0 @@
-# Landing — TBM 850
-# Format: Item: Response
-# Source: TBM_Checklist.pdf (John's checklist)
-
-Fuel: CHECKED
-Gear: DOWN THREE GREEN
-Propeller: HIGH
-Flaps: LANDING
-Clearance: OBTAINED

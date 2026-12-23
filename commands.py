@@ -9,7 +9,7 @@
 #   table = CommandTable()              # loads tbm850.yaml
 #   ok, message = table.run("gear up", sim)
 #   # ok is True if the command went through and was verified.
-#   # message is the plain line to speak out loud, e.g. "Gear up"
+#   # message is the plain line to speak out loud, e.g. "Gear is up"
 #   # or "Gear up refused, we are on the ground".
 #
 # SAFETY CHECKS (before anything is sent to the sim):
@@ -63,6 +63,11 @@ class CommandTable:
             return False, "I do not know that command."
 
         event = cmd["event"]
+        # Speak-only: no sim event, just the read-back.
+        # Dec 22, 2026: "clear left" -> "Clear right"
+        # (and "clear right" -> "Clear left").
+        if event == "SPEAK_ONLY":
+            return True, cmd.get("readback", phrase)
         value = cmd.get("value", 0)
         readback = cmd.get("readback", phrase)
 

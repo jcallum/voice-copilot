@@ -45,13 +45,36 @@ TITLE_PREFIXES = (
 DEFAULT_NAME = "tbm"
 
 
+def decode_title(title):
+    """Sim title as a plain string.
+
+    SimConnect returns TITLE as bytes, e.g.
+    b"Black Square A36 Bonanza Professional N6TQ" — and
+    str() on that gives "b'Black Square ...'", which no
+    prefix matches, so a Bonanza was wrongly detected as
+    a TBM. Decode bytes first.
+    """
+    if title is None:
+        return None
+    if isinstance(title, (bytes, bytearray)):
+        try:
+            return bytes(title).decode("utf-8", "ignore").strip()
+        except Exception:
+            return None
+    text = str(title).strip()
+    # Defensive: a title already stringified as "b'...'"
+    if text.startswith("b'") and text.endswith("'"):
+        return text[2:-1]
+    return text
+
+
 def detect_profile_name(title):
     """Aircraft name for a sim title, or the TBM default.
 
     None, blank, or an unrecognised title -> "tbm".
     """
-    if title:
-        text = str(title).strip()
+    text = decode_title(title)
+    if text:
         for prefix, name in TITLE_PREFIXES:
             if text.startswith(prefix):
                 return name
@@ -93,7 +116,7 @@ def probe_sim(sim_link_cls, profile_path):
     try:
         if not link.connect(quiet=True):
             return None, None
-        return link, link.get("TITLE")
+        return link, decode_title(link.get("TITLE"))
     except Exception:
         return None, None
 

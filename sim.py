@@ -172,6 +172,15 @@ class SimLink:
                 "AUTOPILOT_ALTITUDE_LOCK_VAR",
                 "AUTOPILOT ALTITUDE LOCK VAR"),
             "on_ground": as_bool(self.get("SIM_ON_GROUND")),
+            # Dec 22, 2026: for the "Approach stable" callout at
+            # 500 ft AGL — bank angle in degrees, throttle lever
+            # position 0-100. Either may come back None; the
+            # watcher treats a missing value as "cannot check"
+            # and simply skips that one item, never as a fault.
+            "bank_deg": self.get("PLANE_BANK_DEGREES"),
+            "throttle_pct": self.get_first(
+                "GENERAL_ENG_THROTTLE_LEVER_POSITION_1",
+                "GENERAL ENG THROTTLE LEVER POSITION:1"),
             "light_landing": as_bool(self.get("LIGHT_LANDING_ON")),
             "light_taxi": as_bool(self.get("LIGHT_TAXI_ON")),
             "light_strobe": as_bool(self.get("LIGHT_STROBE_ON")),

@@ -6,6 +6,66 @@ A voice-activated copilot: reads TBM 850 checklists aloud, runs commands
 as modules it imports. Always listening, no push-to-talk, no wake word.
 Python, because that's what John knows. Coding starts Dec 7, 2026.
 
+## Dec 19, 2026 — notes from John's Google Doc
+
+John wrote three items in "Notes for Copilot Project" (Google Doc,
+Dec 19, 2026) and asked for them to be added. They are in this
+version:
+
+1. **"1000 to go to [target altitude]"** — when descending to the
+   autopilot's selected altitude, the copilot calls out once,
+   1000 ft above it, e.g. "1000 to go to 5000 feet". The target
+   is the autopilot altitude lock var (`AUTOPILOT ALTITUDE LOCK
+   VAR`); if no altitude is selected, this callout stays silent.
+   This is different from the existing "1000 to go", which is
+   1000 ft AGL on approach. One assumption to check in the sim:
+   John wrote "indicated altitude" — this build reads it as the
+   autopilot's selected altitude. If he meant something else,
+   say so and it will be changed.
+2. **Landing-rate verdict at touchdown** — from the vertical
+   speed just before touchdown (the last airborne poll, since
+   the watcher only reads the sim twice a second):
+   under 100 fpm "That was butter Captain!", 100–200 "Nice
+   landing Captain", 200–300 "Good landing Captain", 300–400
+   "Good and firm Captain", 400–500 "Pretty firm landing
+   Captain", over 500 "We better get maintenance to check the
+   gear Captain". It only fires after a real flight (airborne
+   above 50 ft), never from a parked start.
+3. **Flaps "Speed check"** — if airborne and a flaps command
+   comes in, the copilot says "Speed check" first, then the
+   safety check decides: full flap is refused above 122 kts
+   (Vfe), approach flap above 178 kts (Vfa, newly enforced —
+   it was not checked before). If within limits, the flaps
+   move. On the ground there is no "Speed check" — it is not
+   needed there.
+
+Test it typed and offline first:
+```
+python test_callouts.py
+```
+It should end with "PASS", with "1000 to go to 5000 feet" on
+the descent and "Nice landing Captain" at touchdown (the
+scripted touchdown is at -200 fpm). Then run `python main.py`
+and fly it. The flaps speed check needs the real sim to test
+— say "flaps landing" airborne at a safe speed and listen for
+"Speed check" before the flaps move.
+
+Copy the files in `voice-copilot-notes-dec19.zip` into the
+voice-copilot folder, overwriting — `callouts.py`,
+`test_callouts.py`, `commands.py`, `main.py`, `sim.py`,
+`tbm850.yaml`, `README.md`. Do NOT copy the `checklists/`
+folder.
+
+## Gear check fix — Dec 19, 2026
+
+"Gear up" raised the gear in the sim but the copilot said "Gear
+did not move". The check demanded the gear read exactly 0%
+extended within 8 seconds. `sim.py` now accepts 5% or less as
+"up" (and 95% or more as "down"), and `commands.py` prints the
+actual gear pct/handle values in the terminal if a gear check
+still fails, so the next fix can be based on numbers, not a
+guess. Sent as `voice-copilot-gear-fix.zip` (sim.py, commands.py).
+
 ## TBM Test 2 fixes — Dec 17, 2026
 
 John flew a test flight and sent six notes (`TBM test flight 2.txt`).
